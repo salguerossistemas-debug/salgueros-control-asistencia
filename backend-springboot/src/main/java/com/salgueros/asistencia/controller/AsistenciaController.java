@@ -112,7 +112,10 @@ public class AsistenciaController {
             LocalDate inicio = body.get("fechaInicio") != null ? LocalDate.parse(body.get("fechaInicio").toString()) : LocalDate.now();
             LocalDate fin = body.get("fechaFin") != null ? LocalDate.parse(body.get("fechaFin").toString()) : inicio;
             boolean bloquear = Boolean.parseBoolean(String.valueOf(body.get("bloqueado")));
-            return ResponseEntity.ok(asistenciaService.alternarBloqueoTurnos(inicio, fin, bloquear));
+            String adminPin = body.get("adminPin") != null ? body.get("adminPin").toString() : null;
+            return ResponseEntity.ok(asistenciaService.alternarBloqueoTurnos(inicio, fin, bloquear, adminPin));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("exito", false, "mensaje", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("exito", false, "mensaje", e.getMessage()));
         }
@@ -122,6 +125,8 @@ public class AsistenciaController {
     public ResponseEntity<?> guardarMatriz(@RequestBody Map<String, Object> body) {
         try {
             return ResponseEntity.ok(asistenciaService.guardarMatrizSemanal(body));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("exito", false, "mensaje", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("exito", false, "mensaje", e.getMessage()));
         }
@@ -136,17 +141,30 @@ public class AsistenciaController {
     }
 
     @GetMapping("/registros/listar")
-    public ResponseEntity<List<Map<String, Object>>> listarRegistros(
+    public ResponseEntity<?> listarRegistros(
+            @RequestHeader(value = "X-Admin-PIN", required = false) String pinHeader,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
-        return ResponseEntity.ok(asistenciaService.listarRegistrosAsistencia(inicio, fin));
+        try {
+            asistenciaService.validarPinAdmin(pinHeader);
+            return ResponseEntity.ok(asistenciaService.listarRegistrosAsistencia(inicio, fin));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("exito", false, "mensaje", e.getMessage()));
+        }
     }
 
     @PostMapping("/enrolar")
-    public ResponseEntity<?> enrolarRostro(@RequestBody EnrolamientoRequestDTO request) {
+    public ResponseEntity<?> enrolarRostro(
+            @RequestHeader(value = "X-Admin-PIN", required = false) String pinHeader,
+            @RequestBody EnrolamientoRequestDTO request) {
         try {
+            if ((request.getAdminPin() == null || request.getAdminPin().isBlank()) && pinHeader != null) {
+                request.setAdminPin(pinHeader);
+            }
             Map<String, Object> res = asistenciaService.enrolarRostro(request);
             return ResponseEntity.ok(res);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("exito", false, "mensaje", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("exito", false, "mensaje", e.getMessage()));
         } catch (Exception e) {
@@ -210,16 +228,29 @@ public class AsistenciaController {
     }
 
     /**
-     * Extrae la IP de origen del cliente manejando posibles proxies o cabeceras X-Forwarded-For
+     * Extrae la IP real del cliente mitigando falsificación (spoofing) de X-Forwarded-For:
+     * prioriza cabeceras inyectadas por CDN/proxy confiable y toma el último salto agregado por el balanceador.
      */
     private String obtenerIpCliente(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        } else {
-            ip = ip.split(",")[0].trim();
+        String cfIp = request.getHeader("CF-Connecting-IP");
+        if (cfIp != null && !cfIp.isBlank() && !"unknown".equalsIgnoreCase(cfIp)) {
+            return cfIp.trim();
         }
-        return ip;
+        String trueClientIp = request.getHeader("True-Client-IP");
+        if (trueClientIp != null && !trueClientIp.isBlank() && !"unknown".equalsIgnoreCase(trueClientIp)) {
+            return trueClientIp.trim();
+        }
+        String xff = request.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank() && !"unknown".equalsIgnoreCase(xff)) {
+            String[] parts = xff.split(",");
+            for (int i = parts.length - 1; i >= 0; i--) {
+                String candidate = parts[i].trim();
+                if (!candidate.isEmpty() && !"unknown".equalsIgnoreCase(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        return request.getRemoteAddr();
     }
 
         @PostMapping("/contingencia/aplicar")

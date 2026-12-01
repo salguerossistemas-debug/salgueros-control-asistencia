@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
@@ -43,6 +44,7 @@ class MallaVentasPuntoVentaTest {
         asistenciaService = new AsistenciaService(
                 empleadoRepository, null, programacionRepository, registroRepository, null
         );
+        ReflectionTestUtils.setField(asistenciaService, "adminPin", "salgueros2026");
         excelReporteService = new ExcelReporteService(
                 registroRepository, programacionRepository, empleadoRepository
         );
@@ -109,6 +111,7 @@ class MallaVentasPuntoVentaTest {
         );
 
         Map<String, Object> body = new HashMap<>();
+        body.put("adminPin", "salgueros2026");
         body.put("bloqueado", true);
         body.put("turnos", turnos);
 

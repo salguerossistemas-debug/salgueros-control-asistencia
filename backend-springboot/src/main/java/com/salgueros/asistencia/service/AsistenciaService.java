@@ -348,7 +348,8 @@ public class AsistenciaService {
     }
 
     @Transactional
-    public Map<String, Object> alternarBloqueoTurnos(LocalDate inicio, LocalDate fin, boolean bloquear) {
+    public Map<String, Object> alternarBloqueoTurnos(LocalDate inicio, LocalDate fin, boolean bloquear, String adminPin) {
+        validarPinAdmin(adminPin);
         if (inicio == null) inicio = LocalDate.now();
         if (fin == null) fin = inicio;
 
@@ -368,10 +369,8 @@ public class AsistenciaService {
 
     @Transactional
     public Map<String, Object> guardarMatrizSemanal(Map<String, Object> body) {
-        String adminPin = (String) body.get("adminPin");
-        if (adminPin != null && !adminPin.isBlank()) {
-            validarPinAdmin(adminPin);
-        }
+        String adminPin = body != null && body.get("adminPin") != null ? body.get("adminPin").toString() : null;
+        validarPinAdmin(adminPin);
 
         boolean bloquear = body.get("bloqueado") != null ? Boolean.parseBoolean(String.valueOf(body.get("bloqueado"))) : true;
 
@@ -593,6 +592,7 @@ public class AsistenciaService {
 
     @Transactional
     public Map<String, Object> enrolarRostro(EnrolamientoRequestDTO request) {
+        validarPinAdmin(request.getAdminPin());
         if (request.getCedula() == null || request.getCedula().isBlank()) {
             throw new IllegalArgumentException("La cédula es requerida");
         }
@@ -974,12 +974,18 @@ public class AsistenciaService {
 
     @Transactional
     public Map<String, Object> aplicarContingencia(ContingenciaRequestDTO req) {
-        // 1. Verificación del PIN exclusivo de contingencia o admin (2586 o salgueros2026)
-        if (req.getPinContingencia() == null || 
-            (!req.getPinContingencia().trim().equals(pinContingenciaMaestro) 
-             && !"2586".equals(req.getPinContingencia().trim())
-             && !"salgueros2026".equals(req.getPinContingencia().trim())
-             && !"salgueros2026.".equals(req.getPinContingencia().trim()))) {
+        // 1. Verificación estricta del PIN configurado de contingencia o de administrador (sin puertas traseras fijas)
+        String pinRecibido = req.getPinContingencia() != null ? req.getPinContingencia().trim() : "";
+        boolean esContingenciaValido = pinContingenciaMaestro != null
+                && !pinContingenciaMaestro.isBlank()
+                && pinRecibido.equals(pinContingenciaMaestro.trim())
+                && !"2026".equals(pinRecibido);
+        boolean esAdminValido = adminPin != null
+                && !adminPin.isBlank()
+                && pinRecibido.equals(adminPin.trim())
+                && !"2026".equals(pinRecibido)
+                && !"2586".equals(pinRecibido);
+        if (pinRecibido.isEmpty() || (!esContingenciaValido && !esAdminValido)) {
             throw new SecurityException("⛔ PIN de contingencia inválido o no autorizado.");
         }
 
