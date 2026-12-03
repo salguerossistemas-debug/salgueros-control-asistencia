@@ -1108,8 +1108,11 @@
                                 title="Asignar este punto de venta a los turnos de toda la semana"
                                 class="w-full bg-slate-900 border border-emerald-700/60 focus:border-emerald-400 rounded-lg px-1.5 py-1 text-[10px] font-bold text-emerald-300">
                           <option value="">-- Punto semanal --</option>
-                          <optgroup label="ZONA SUR">
-                            <option v-for="pv in PUNTOS_VENTA_ZONA_SUR" :key="'sem-sur-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
+                          <optgroup label="ZONA OCCIDENTE">
+                            <option v-for="pv in PUNTOS_VENTA_ZONA_OCCIDENTE" :key="'sem-occ-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
+                          </optgroup>
+                          <optgroup label="ZONA CENTRO">
+                            <option v-for="pv in PUNTOS_VENTA_ZONA_CENTRO" :key="'sem-cen-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
                           </optgroup>
                           <optgroup label="ZONA NORTE">
                             <option v-for="pv in PUNTOS_VENTA_ZONA_NORTE" :key="'sem-norte-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
@@ -1218,8 +1221,11 @@
                                     class="w-full bg-slate-950 border rounded px-1 py-0.5 text-[10px] font-bold text-center transition"
                                     :class="getCelda(emp.idEmpleado, d.fecha).puntoVenta ? 'border-emerald-500/70 text-emerald-300' : 'border-amber-500/50 text-amber-300'">
                               <option value="">📍 Punto...</option>
-                              <optgroup label="ZONA SUR">
-                                <option v-for="pv in PUNTOS_VENTA_ZONA_SUR" :key="'dia-sur-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
+                              <optgroup label="ZONA OCCIDENTE">
+                                <option v-for="pv in PUNTOS_VENTA_ZONA_OCCIDENTE" :key="'dia-occ-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
+                              </optgroup>
+                              <optgroup label="ZONA CENTRO">
+                                <option v-for="pv in PUNTOS_VENTA_ZONA_CENTRO" :key="'dia-cen-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
                               </optgroup>
                               <optgroup label="ZONA NORTE">
                                 <option v-for="pv in PUNTOS_VENTA_ZONA_NORTE" :key="'dia-norte-' + pv.nombre" :value="pv.nombre">{{ pv.nombre }}</option>
@@ -1286,17 +1292,31 @@
               </span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <!-- ZONA SUR -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <!-- ZONA OCCIDENTE -->
               <div class="bg-slate-950/90 rounded-xl border border-slate-800 p-4 space-y-2.5">
                 <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <span class="text-xs font-black tracking-wider text-amber-300 uppercase">ZONA SUR</span>
-                  <span class="text-[10px] font-mono text-slate-500">5 Puntos</span>
+                  <span class="text-xs font-black tracking-wider text-amber-300 uppercase">ZONA OCCIDENTE</span>
+                  <span class="text-[10px] font-mono text-slate-500">{{ PUNTOS_VENTA_ZONA_OCCIDENTE.length }} Puntos</span>
                 </div>
                 <ol class="space-y-1.5 text-xs">
-                  <li v-for="pv in PUNTOS_VENTA_ZONA_SUR" :key="'ref-sur-' + pv.numero" class="flex items-baseline gap-1.5 text-slate-300">
+                  <li v-for="pv in PUNTOS_VENTA_ZONA_OCCIDENTE" :key="'ref-occ-' + pv.numero" class="flex items-baseline gap-1.5 text-slate-300">
                     <span class="font-mono font-bold text-amber-400">{{ pv.numero }}.</span>
-                    <span><strong class="text-white">{{ pv.nombre }}:</strong> {{ pv.direccion }}</span>
+                    <span><strong class="text-white">{{ pv.nombre }}</strong><span v-if="pv.direccion">: {{ pv.direccion }}</span></span>
+                  </li>
+                </ol>
+              </div>
+
+              <!-- ZONA CENTRO -->
+              <div class="bg-slate-950/90 rounded-xl border border-slate-800 p-4 space-y-2.5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <span class="text-xs font-black tracking-wider text-emerald-300 uppercase">ZONA CENTRO</span>
+                  <span class="text-[10px] font-mono text-slate-500">{{ PUNTOS_VENTA_ZONA_CENTRO.length }} Punto</span>
+                </div>
+                <ol class="space-y-1.5 text-xs">
+                  <li v-for="pv in PUNTOS_VENTA_ZONA_CENTRO" :key="'ref-cen-' + pv.numero" class="flex items-baseline gap-1.5 text-slate-300">
+                    <span class="font-mono font-bold text-emerald-400">{{ pv.numero }}.</span>
+                    <span><strong class="text-white">{{ pv.nombre }}</strong><span v-if="pv.direccion">: {{ pv.direccion }}</span></span>
                   </li>
                 </ol>
               </div>
@@ -1305,12 +1325,12 @@
               <div class="bg-slate-950/90 rounded-xl border border-slate-800 p-4 space-y-2.5">
                 <div class="flex items-center justify-between border-b border-slate-800 pb-2">
                   <span class="text-xs font-black tracking-wider text-sky-300 uppercase">ZONA NORTE</span>
-                  <span class="text-[10px] font-mono text-slate-500">5 Puntos</span>
+                  <span class="text-[10px] font-mono text-slate-500">{{ PUNTOS_VENTA_ZONA_NORTE.length }} Puntos</span>
                 </div>
                 <ol class="space-y-1.5 text-xs">
                   <li v-for="pv in PUNTOS_VENTA_ZONA_NORTE" :key="'ref-norte-' + pv.numero" class="flex items-baseline gap-1.5 text-slate-300">
                     <span class="font-mono font-bold text-sky-400">{{ pv.numero }}.</span>
-                    <span><strong class="text-white">{{ pv.nombre }}:</strong> {{ pv.direccion }}</span>
+                    <span><strong class="text-white">{{ pv.nombre }}</strong><span v-if="pv.direccion">: {{ pv.direccion }}</span></span>
                   </li>
                 </ol>
               </div>
@@ -2877,19 +2897,20 @@
         const verClaveDesbloqueo = ref(false);
 
         // Puntos de Venta Oficiales por Zona (estrictamente informativos para el módulo de VENTAS)
-        const PUNTOS_VENTA_ZONA_SUR = [
-          { numero: 1, nombre: 'DRIVER PLAZA', direccion: 'transversal 99 # 70a-89' },
-          { numero: 2, nombre: 'BAZAAR', direccion: 'CALLE 12B # 71D-61' },
-          { numero: 3, nombre: 'COLSEGUROS', direccion: 'CARRERA 10 # 17-72' },
-          { numero: 4, nombre: 'PLAZA 1', direccion: 'carrera 65 n° 11-50 local 211' },
-          { numero: 5, nombre: 'PLAZA 2', direccion: 'carrera 65 n° 11-50 local 283' }
+        const PUNTOS_VENTA_ZONA_OCCIDENTE = [
+          { numero: 1, nombre: 'PLAZA CENTRAL 1', direccion: 'carrera 65 n° 11-50 local 211' },
+          { numero: 2, nombre: 'PLAZA CENTRAL 2', direccion: 'carrera 65 n° 11-50 local 283' },
+          { numero: 3, nombre: 'PORTAL 80', direccion: 'Carrera 68 No. 90-88' },
+          { numero: 4, nombre: 'CAFAM FLORESTA', direccion: 'Transversal 100a No. 80a-20' },
+          { numero: 5, nombre: 'DRIVER PLAZA', direccion: 'transversal 99 # 70a-89' },
+          { numero: 6, nombre: 'BAZZAR ALZACIA', direccion: 'CALLE 12B # 71D-61' }
+        ];
+        const PUNTOS_VENTA_ZONA_CENTRO = [
+          { numero: 1, nombre: 'COLSEGUROS', direccion: 'CARRERA 10 # 17-72' }
         ];
         const PUNTOS_VENTA_ZONA_NORTE = [
-          { numero: 1, nombre: 'BULEVAR', direccion: 'Carrera 58 # 127-59' },
-          { numero: 2, nombre: 'PORTAL 80', direccion: 'Carrera 68 No. 90-88' },
-          { numero: 3, nombre: 'COUNTRY', direccion: 'Calle 134 No. 9-51' },
-          { numero: 4, nombre: 'CAFAM FLORESTA', direccion: 'Transversal 100a No. 80a-20' },
-          { numero: 5, nombre: 'MAZUREN', direccion: 'Cra 46 #150-46' }
+          { numero: 1, nombre: 'MAZUREN', direccion: 'Cra 46 #150-46' },
+          { numero: 2, nombre: 'BULEVAR NIZA', direccion: 'Carrera 58 # 127-59' }
         ];
 
         const esEmpleadoVentas = (emp) => {
@@ -3512,20 +3533,23 @@
             targetRows.push(rBanner);
 
             const rZonas = emptyRow();
-            rZonas[0] = 'ZONA SUR';
-            rZonas[splitCol] = 'ZONA NORTE';
+            rZonas[0] = 'ZONA OCCIDENTE';
+            rZonas[splitCol] = 'ZONA CENTRO / ZONA NORTE';
             targetRows.push(rZonas);
 
-            const totalFilas = Math.max(PUNTOS_VENTA_ZONA_SUR.length, PUNTOS_VENTA_ZONA_NORTE.length);
+            const derZonas = [
+              ...PUNTOS_VENTA_ZONA_CENTRO.map(p => `[CENTRO] ${p.numero}. ${p.nombre}: ${p.direccion}`),
+              ...PUNTOS_VENTA_ZONA_NORTE.map(p => `[NORTE] ${p.numero}. ${p.nombre}: ${p.direccion}`)
+            ];
+            const totalFilas = Math.max(PUNTOS_VENTA_ZONA_OCCIDENTE.length, derZonas.length);
             for (let i = 0; i < totalFilas; i++) {
               const rDir = emptyRow();
-              if (i < PUNTOS_VENTA_ZONA_SUR.length) {
-                const pvS = PUNTOS_VENTA_ZONA_SUR[i];
-                rDir[0] = `${pvS.numero}. ${pvS.nombre}: ${pvS.direccion}`;
+              if (i < PUNTOS_VENTA_ZONA_OCCIDENTE.length) {
+                const pvO = PUNTOS_VENTA_ZONA_OCCIDENTE[i];
+                rDir[0] = `${pvO.numero}. ${pvO.nombre}: ${pvO.direccion}`;
               }
-              if (i < PUNTOS_VENTA_ZONA_NORTE.length) {
-                const pvN = PUNTOS_VENTA_ZONA_NORTE[i];
-                rDir[splitCol] = `${pvN.numero}. ${pvN.nombre}: ${pvN.direccion}`;
+              if (i < derZonas.length) {
+                rDir[splitCol] = derZonas[i];
               }
               targetRows.push(rDir);
             }
@@ -5302,7 +5326,8 @@
           filtroAreaMatriz,
           matrizHorarios,
           puntoSemanalVentas,
-          PUNTOS_VENTA_ZONA_SUR,
+          PUNTOS_VENTA_ZONA_OCCIDENTE,
+          PUNTOS_VENTA_ZONA_CENTRO,
           PUNTOS_VENTA_ZONA_NORTE,
           esEmpleadoVentas,
           aplicarPuntoSemanalEmpleado,
