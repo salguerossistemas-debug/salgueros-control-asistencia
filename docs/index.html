@@ -202,6 +202,13 @@
               <span><strong>Identificación 100% Automática:</strong> No necesitas buscar tu nombre. Solo mira al lente y presiona el botón.</span>
             </div>
 
+            <div v-if="!terminalAutorizada" class="p-2.5 mt-2 rounded-xl border text-xs flex items-center gap-2"
+                 :class="errorActivacionTerminal ? 'bg-rose-950/60 border-rose-600/60 text-rose-300' : 'bg-amber-950/50 border-amber-600/50 text-amber-300'">
+              <span class="text-base">{{ errorActivacionTerminal ? '⛔' : '🔒' }}</span>
+              <span v-if="errorActivacionTerminal"><strong>{{ errorActivacionTerminal }}</strong></span>
+              <span v-else><strong>Equipo no autorizado para marcación:</strong> Puedes consultar la página, pero para registrar entrada/salida debes usar un Punto de Venta autorizado.</span>
+            </div>
+
             <p class="text-xs text-slate-400 mt-2">
               Presiona el evento correspondiente para registrar tu asistencia:
             </p>
@@ -1661,6 +1668,38 @@
         }
         const apiBaseUrl = urlFinal;
         const backendOnline = ref(false);
+
+        // Llave de Terminal Autorizada (se activa una sola vez por enlace ?llave=... de un solo uso)
+        const llaveTerminal = ref(safeStorage.getItem('salgueros_terminal_llave') || '');
+        const terminalAutorizada = computed(() => !!llaveTerminal.value);
+        const errorActivacionTerminal = ref('');
+
+        try {
+          const urlParams = new URLSearchParams(window.location.search);
+          const llaveUrl = urlParams.get('llave');
+          if (llaveUrl && llaveUrl.trim()) {
+            const codigo = llaveUrl.trim();
+            window.history.replaceState({}, document.title, window.location.pathname);
+            fetch(`${apiBaseUrl}/api/asistencia/terminal/activar`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ codigo })
+            })
+              .then(r => r.json())
+              .then(data => {
+                if (data && data.exito && data.token) {
+                  safeStorage.setItem('salgueros_terminal_llave', data.token);
+                  llaveTerminal.value = data.token;
+                  errorActivacionTerminal.value = '';
+                } else {
+                  errorActivacionTerminal.value = (data && data.mensaje) ? data.mensaje : 'No se pudo activar este equipo.';
+                }
+              })
+              .catch(() => {
+                errorActivacionTerminal.value = 'No se pudo conectar al servidor para validar el enlace de un solo uso.';
+              });
+          }
+        } catch (e) {}
         const modoActivo = ref('marcar');
         const videoEl = ref(null);
         const canvasEl = ref(null);
@@ -4677,10 +4716,10 @@
                 wCtx.fillStyle = '#1e293b';
                 wCtx.fillRect(0, 0, 224, 224);
               }
-              // Compila shaders de TinyFaceDetector
+              // Compila shaders de TinyFaceDetector con el mismo inputSize (320) del bucle real
               await faceapi.detectSingleFace(
                 warmupCanvas,
-                new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })
+                new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })
               );
 
               // Compila shaders de FaceRecognitionNet (ResNet-34 128d) si tf está listo
@@ -4739,7 +4778,12 @@
               videoEl.value.play().catch(() => {});
               resolucionCamara.value = `${videoEl.value.videoWidth} x ${videoEl.value.videoHeight}`;
               ajustarCanvas();
-              iniciarBucleDeteccion();
+              // Pequeño respiro para que el video arranque fluido antes de iniciar la IA
+              setTimeout(() => {
+                if (camaraActiva.value) {
+                  iniciarBucleDeteccion();
+                }
+              }, 250);
             };
           } catch (err) {
             console.warn('Acceso a webcam fallido o restringido (incógnito o permisos bloqueados):', err);
@@ -4998,7 +5042,10 @@
           try {
             const resp = await fetch(`${apiBaseUrl}/api/asistencia/marcar`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Terminal-Key': llaveTerminal.value || ''
+              },
               body: JSON.stringify({
                 tipoMarcacion: tipo,
                 vectorEmbedding: vectorDescriptor.value,
@@ -5181,6 +5228,9 @@
         return {
           apiBaseUrl,
           backendOnline,
+          terminalAutorizada,
+          errorActivacionTerminal,
+          terminalAutorizada,
           modoActivo,
           videoEl,
           canvasEl,

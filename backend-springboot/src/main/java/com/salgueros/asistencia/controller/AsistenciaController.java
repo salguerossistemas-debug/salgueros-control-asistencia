@@ -6,7 +6,10 @@ import com.salgueros.asistencia.dto.MarcacionRequestDTO;
 import com.salgueros.asistencia.dto.MarcacionResponseDTO;
 import com.salgueros.asistencia.dto.ProgramacionRequestDTO;
 import com.salgueros.asistencia.model.Empleado;
+import com.salgueros.asistencia.model.TerminalAutorizada;
+import com.salgueros.asistencia.repository.TerminalAutorizadaRepository;
 import com.salgueros.asistencia.service.AsistenciaService;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -16,23 +19,45 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.InetAddress;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/asistencia")
 public class AsistenciaController {
 
     private final AsistenciaService asistenciaService;
+    private final TerminalAutorizadaRepository terminalAutorizadaRepository;
 
-    public AsistenciaController(AsistenciaService asistenciaService) {
+    public AsistenciaController(AsistenciaService asistenciaService,
+                                TerminalAutorizadaRepository terminalAutorizadaRepository) {
         this.asistenciaService = asistenciaService;
+        this.terminalAutorizadaRepository = terminalAutorizadaRepository;
+    }
+
+    @PostConstruct
+    public void inicializarCodigosPuntos() {
+        try {
+            for (int i = 1; i <= 10; i++) {
+                String codigo = "SALGUEROS-P" + i + "-2026";
+                if (terminalAutorizadaRepository.findByCodigoActivacion(codigo).isEmpty()) {
+                    terminalAutorizadaRepository.save(new TerminalAutorizada(codigo, "Punto " + i));
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     // Carga la lista de IPs autorizadas desde application.properties
     // Valor por defecto en caso de no definir la propiedad: localhost (127.0.0.1 y 0:0:0:0:0:0:0:1)
     @Value("${salgueros.sedes.ips-autorizadas:127.0.0.1,0:0:0:0:0:0:0:1}")
     private List<String> ipsAutorizadas;
+
+    @Value("${salgueros.terminal.llave:SALGUEROS_POS_2026}")
+    private String llaveTerminalAutorizada;
 
     @GetMapping("/empleados")
     public ResponseEntity<List<Empleado>> listarEmpleados() {
@@ -172,6 +197,34 @@ public class AsistenciaController {
         }
     }
 
+    @PostMapping("/terminal/activar")
+    public ResponseEntity<?> activarTerminal(@RequestBody Map<String, String> body) {
+        String codigo = body != null ? body.get("codigo") : null;
+        if (codigo == null || codigo.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("exito", false, "mensaje", "Código de activación requerido."));
+        }
+        Optional<TerminalAutorizada> opt = terminalAutorizadaRepository.findByCodigoActivacion(codigo.trim());
+        if (opt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("exito", false, "mensaje", "Enlace inválido: el código no existe."));
+        }
+        TerminalAutorizada terminal = opt.get();
+        if (terminal.isUsado()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("exito", false, "mensaje", "Enlace bloqueado: este código de un solo uso ya fue utilizado en otro equipo."));
+        }
+        String token = UUID.randomUUID().toString();
+        terminal.setTokenSesion(token);
+        terminal.setUsado(true);
+        terminal.setFechaActivacion(LocalDateTime.now());
+        terminalAutorizadaRepository.save(terminal);
+        return ResponseEntity.ok(Map.of(
+                "exito", true,
+                "token", token,
+                "nombrePunto", terminal.getNombrePunto() != null ? terminal.getNombrePunto() : "Punto Autorizado"
+        ));
+    }
+
     @PostMapping("/marcar")
     public ResponseEntity<MarcacionResponseDTO> registrarMarcacion(
             @RequestBody MarcacionRequestDTO request, 
@@ -185,6 +238,21 @@ public class AsistenciaController {
             MarcacionResponseDTO respuestaRechazada = MarcacionResponseDTO.builder()
                     .exito(false)
                     .mensaje("Marcación denegada: Su dispositivo (IP: " + ipCliente + ") no está en la red de un punto autorizado.")
+                    .build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(respuestaRechazada);
+        }
+
+        // 2.1 Validar Llave de Terminal Autorizada (X-Terminal-Key) contra token único de un solo uso o llave maestra
+        String terminalKey = httpRequest.getHeader("X-Terminal-Key");
+        boolean tokenUnicoValido = terminalKey != null && !terminalKey.isBlank()
+                && terminalAutorizadaRepository.findByTokenSesionAndUsadoTrue(terminalKey).isPresent();
+        boolean llaveMaestraValida = llaveTerminalAutorizada != null && !llaveTerminalAutorizada.isBlank()
+                && llaveTerminalAutorizada.equals(terminalKey);
+
+        if (!tokenUnicoValido && !llaveMaestraValida) {
+            MarcacionResponseDTO respuestaRechazada = MarcacionResponseDTO.builder()
+                    .exito(false)
+                    .mensaje("Marcación denegada: Este equipo no tiene una llave de Punto de Venta autorizado.")
                     .build();
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(respuestaRechazada);
         }
