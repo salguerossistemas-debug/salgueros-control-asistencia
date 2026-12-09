@@ -41,7 +41,7 @@ public class AsistenciaController {
     @PostConstruct
     public void inicializarCodigosPuntos() {
         try {
-            for (int i = 1; i <= 10; i++) {
+            for (int i = 1; i <= 15; i++) {
                 String codigo = "SALGUEROS-P" + i + "-2026";
                 if (terminalAutorizadaRepository.findByCodigoActivacion(codigo).isEmpty()) {
                     terminalAutorizadaRepository.save(new TerminalAutorizada(codigo, "Punto " + i));
