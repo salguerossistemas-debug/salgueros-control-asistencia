@@ -267,11 +267,21 @@
               <span><strong>Identificación 100% Automática:</strong> No necesitas buscar tu nombre. Solo mira al lente y presiona el botón.</span>
             </div>
 
-            <div v-if="!terminalAutorizada" class="p-2.5 mt-2 rounded-xl border text-xs flex items-center gap-2"
+            <div v-if="!terminalAutorizada" class="p-3 mt-2 rounded-xl border text-xs flex flex-col gap-2"
                  :class="errorActivacionTerminal ? 'bg-rose-950/60 border-rose-600/60 text-rose-300' : 'bg-amber-950/50 border-amber-600/50 text-amber-300'">
-              <span class="text-base">{{ errorActivacionTerminal ? '⛔' : '🔒' }}</span>
-              <span v-if="errorActivacionTerminal"><strong>{{ errorActivacionTerminal }}</strong></span>
-              <span v-else><strong>Equipo no autorizado para marcación:</strong> Puedes consultar la página, pero para registrar entrada/salida debes usar un Punto de Venta autorizado.</span>
+              <div class="flex items-center gap-2">
+                <span class="text-base">{{ errorActivacionTerminal ? '⛔' : '🔒' }}</span>
+                <span v-if="errorActivacionTerminal"><strong>{{ errorActivacionTerminal }}</strong></span>
+                <span v-else><strong>Equipo no autorizado para marcación:</strong> Puedes consultar la página, pero para registrar entrada/salida debes usar un Punto de Venta autorizado.</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input v-model="codigoLlaveManual" @keyup.enter="activarTerminalManual" type="text" placeholder="Ingresa la llave (ej. SALGUEROS-P1-2026)"
+                       class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-amber-500/40 text-white placeholder-slate-400 text-xs focus:outline-none focus:border-amber-400" />
+                <button @click="activarTerminalManual" :disabled="activandoTerminal || !codigoLlaveManual.trim()"
+                        class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-xs whitespace-nowrap">
+                  {{ activandoTerminal ? 'Activando...' : 'Activar' }}
+                </button>
+              </div>
             </div>
 
             <p class="text-xs mt-2" style="color: #C8B6A6;">
@@ -1732,35 +1742,49 @@
         const apiBaseUrl = urlFinal;
         const backendOnline = ref(false);
 
-        // Llave de Terminal Autorizada (se activa una sola vez por enlace ?llave=... de un solo uso)
+        // Llave de Terminal Autorizada (se activa una sola vez por enlace ?llave=... de un solo uso o ingreso manual)
         const llaveTerminal = ref(safeStorage.getItem('salgueros_terminal_llave') || '');
         const terminalAutorizada = computed(() => !!llaveTerminal.value);
         const errorActivacionTerminal = ref('');
+        const codigoLlaveManual = ref('');
+        const activandoTerminal = ref(false);
+
+        const activarTerminalConCodigo = (codigo) => {
+          const limpio = (codigo || '').trim();
+          if (!limpio) return;
+          activandoTerminal.value = true;
+          fetch(`${apiBaseUrl}/api/asistencia/terminal/activar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codigo: limpio })
+          })
+            .then(r => r.json())
+            .then(data => {
+              if (data && data.exito && data.token) {
+                safeStorage.setItem('salgueros_terminal_llave', data.token);
+                llaveTerminal.value = data.token;
+                errorActivacionTerminal.value = '';
+                codigoLlaveManual.value = '';
+              } else {
+                errorActivacionTerminal.value = (data && data.mensaje) ? data.mensaje : 'No se pudo activar este equipo.';
+              }
+            })
+            .catch(() => {
+              errorActivacionTerminal.value = 'No se pudo conectar al servidor para validar la llave de activación.';
+            })
+            .finally(() => {
+              activandoTerminal.value = false;
+            });
+        };
+
+        const activarTerminalManual = () => activarTerminalConCodigo(codigoLlaveManual.value);
 
         try {
           const urlParams = new URLSearchParams(window.location.search);
           const llaveUrl = urlParams.get('llave');
           if (llaveUrl && llaveUrl.trim()) {
-            const codigo = llaveUrl.trim();
             window.history.replaceState({}, document.title, window.location.pathname);
-            fetch(`${apiBaseUrl}/api/asistencia/terminal/activar`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ codigo })
-            })
-              .then(r => r.json())
-              .then(data => {
-                if (data && data.exito && data.token) {
-                  safeStorage.setItem('salgueros_terminal_llave', data.token);
-                  llaveTerminal.value = data.token;
-                  errorActivacionTerminal.value = '';
-                } else {
-                  errorActivacionTerminal.value = (data && data.mensaje) ? data.mensaje : 'No se pudo activar este equipo.';
-                }
-              })
-              .catch(() => {
-                errorActivacionTerminal.value = 'No se pudo conectar al servidor para validar el enlace de un solo uso.';
-              });
+            activarTerminalConCodigo(llaveUrl);
           }
         } catch (e) {}
         const modoActivo = ref('marcar');
@@ -5293,7 +5317,9 @@
           backendOnline,
           terminalAutorizada,
           errorActivacionTerminal,
-          terminalAutorizada,
+          codigoLlaveManual,
+          activandoTerminal,
+          activarTerminalManual,
           modoActivo,
           videoEl,
           canvasEl,
