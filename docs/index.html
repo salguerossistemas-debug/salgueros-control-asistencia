@@ -8,6 +8,13 @@
   <meta http-equiv="Expires" content="0">
   <title>Salgueros — Sistema POS de Asistencia de Entrada</title>
   <link rel="icon" type="image/x-icon" href="./assets/logo.ico">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#b50d2f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Salgueros">
+  <link rel="apple-touch-icon" href="./assets/icon.svg">
   <!-- Tailwind CSS (Compilado para Producción) -->
   <link rel="stylesheet" href="./assets/output.css">
   <!-- Vue 3 (Versión de producción optimizada) -->
@@ -5405,6 +5412,15 @@
       }
     }).mount('#app');
     
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('No se pudo registrar el Service Worker:', err);
+        });
+      });
+    }
   </script>
 </body>
 </html>
