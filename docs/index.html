@@ -5142,6 +5142,12 @@
 
             const data = await resp.json();
 
+            if (resp.status === 403 && data && data.mensaje && data.mensaje.toLowerCase().includes('no está autorizado')) {
+              safeStorage.removeItem('salgueros_terminal_llave');
+              llaveTerminal.value = '';
+              errorActivacionTerminal.value = data.mensaje;
+            }
+
             if (data.requiereConfirmacionDobleMarcacion) {
               mensajeDobleMarcacion.value = data.mensaje;
               mostrarModalDobleMarcacion.value = true;

@@ -6,10 +6,7 @@ import com.salgueros.asistencia.dto.MarcacionRequestDTO;
 import com.salgueros.asistencia.dto.MarcacionResponseDTO;
 import com.salgueros.asistencia.dto.ProgramacionRequestDTO;
 import com.salgueros.asistencia.model.Empleado;
-import com.salgueros.asistencia.model.TerminalAutorizada;
-import com.salgueros.asistencia.repository.TerminalAutorizadaRepository;
 import com.salgueros.asistencia.service.AsistenciaService;
-import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,47 +14,37 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.net.InetAddress;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/asistencia")
 public class AsistenciaController {
 
+    private static final String CODIGO_POS_FIJO = "SALGUEROS-P-2026";
+
     private final AsistenciaService asistenciaService;
-    private final TerminalAutorizadaRepository terminalAutorizadaRepository;
 
-    public AsistenciaController(AsistenciaService asistenciaService,
-                                TerminalAutorizadaRepository terminalAutorizadaRepository) {
+    public AsistenciaController(AsistenciaService asistenciaService) {
         this.asistenciaService = asistenciaService;
-        this.terminalAutorizadaRepository = terminalAutorizadaRepository;
     }
 
-    @PostConstruct
-    public void inicializarCodigosPuntos() {
-        try {
-            for (int i = 1; i <= 15; i++) {
-                String codigo = "SALGUEROS-P" + i + "-2026";
-                if (terminalAutorizadaRepository.findByCodigoActivacion(codigo).isEmpty()) {
-                    terminalAutorizadaRepository.save(new TerminalAutorizada(codigo, "Punto " + i));
-                }
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
-    // Carga la lista de IPs autorizadas desde application.properties
-    // Valor por defecto en caso de no definir la propiedad: localhost (127.0.0.1 y 0:0:0:0:0:0:0:1)
-    @Value("${salgueros.sedes.ips-autorizadas:127.0.0.1,0:0:0:0:0:0:0:1}")
-    private List<String> ipsAutorizadas;
-
-    @Value("${salgueros.terminal.llave:SALGUEROS_POS_2026}")
+    @Value("${salgueros.terminal.llave:SALGUEROS-P-2026}")
     private String llaveTerminalAutorizada;
+
+    private boolean esCodigoPosValido(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return false;
+        }
+        String limpio = valor.trim();
+        if (CODIGO_POS_FIJO.equalsIgnoreCase(limpio)) {
+            return true;
+        }
+        return llaveTerminalAutorizada != null
+                && !llaveTerminalAutorizada.isBlank()
+                && llaveTerminalAutorizada.trim().equalsIgnoreCase(limpio);
+    }
 
     @GetMapping("/empleados")
     public ResponseEntity<List<Empleado>> listarEmpleados() {
@@ -79,17 +66,7 @@ public class AsistenciaController {
     }
 
     @PostMapping("/empleados/eliminar")
-    public ResponseEntity<?> eliminarEmpleado(
-            @RequestBody Map<String, Object> body,
-            HttpServletRequest httpRequest) {
-        String ipCliente = obtenerIpCliente(httpRequest);
-        if (!esIpAutorizada(ipCliente)) {
-            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).body(Map.of(
-                "exito", false, 
-                "mensaje", "Acceso denegado: Su dispositivo (IP: " + ipCliente + ") no está en la red de un punto autorizado."
-            ));
-        }
-
+    public ResponseEntity<?> eliminarEmpleado(@RequestBody Map<String, Object> body) {
         try {
             Integer idEmpleado = body.get("idEmpleado") instanceof Number 
                     ? ((Number) body.get("idEmpleado")).intValue() 
@@ -203,25 +180,14 @@ public class AsistenciaController {
         if (codigo == null || codigo.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("exito", false, "mensaje", "Código de activación requerido."));
         }
-        Optional<TerminalAutorizada> opt = terminalAutorizadaRepository.findByCodigoActivacion(codigo.trim());
-        if (opt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("exito", false, "mensaje", "Enlace inválido: el código no existe."));
-        }
-        TerminalAutorizada terminal = opt.get();
-        if (terminal.isUsado()) {
+        if (!esCodigoPosValido(codigo)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("exito", false, "mensaje", "Enlace bloqueado: este código de un solo uso ya fue utilizado en otro equipo."));
+                    .body(Map.of("exito", false, "mensaje", "Código inválido: ingresa el código oficial del Punto de Venta."));
         }
-        String token = UUID.randomUUID().toString();
-        terminal.setTokenSesion(token);
-        terminal.setUsado(true);
-        terminal.setFechaActivacion(LocalDateTime.now());
-        terminalAutorizadaRepository.save(terminal);
         return ResponseEntity.ok(Map.of(
                 "exito", true,
-                "token", token,
-                "nombrePunto", terminal.getNombrePunto() != null ? terminal.getNombrePunto() : "Punto Autorizado"
+                "token", CODIGO_POS_FIJO,
+                "nombrePunto", "Punto de Venta Autorizado"
         ));
     }
 
@@ -230,98 +196,21 @@ public class AsistenciaController {
             @RequestBody MarcacionRequestDTO request, 
             HttpServletRequest httpRequest) {
         
-        // 1. Extraer la IP del dispositivo que realiza la marcación
-        String ipCliente = obtenerIpCliente(httpRequest);
-
-        // 2. Validar que la IP esté dentro del listado de sedes autorizadas (o comodín '*' para pruebas)
-        if (!esIpAutorizada(ipCliente)) {
-            MarcacionResponseDTO respuestaRechazada = MarcacionResponseDTO.builder()
-                    .exito(false)
-                    .mensaje("Marcación denegada: Su dispositivo (IP: " + ipCliente + ") no está en la red de un punto autorizado.")
-                    .build();
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(respuestaRechazada);
-        }
-
-        // 2.1 Validar Llave de Terminal Autorizada (X-Terminal-Key) contra token único de un solo uso o llave maestra
+        // Validar únicamente el código de Punto de Venta autorizado (X-Terminal-Key), sin validación de IP ni DuckDNS
         String terminalKey = httpRequest.getHeader("X-Terminal-Key");
-        boolean tokenUnicoValido = terminalKey != null && !terminalKey.isBlank()
-                && terminalAutorizadaRepository.findByTokenSesionAndUsadoTrue(terminalKey).isPresent();
-        boolean llaveMaestraValida = llaveTerminalAutorizada != null && !llaveTerminalAutorizada.isBlank()
-                && llaveTerminalAutorizada.equals(terminalKey);
-
-        if (!tokenUnicoValido && !llaveMaestraValida) {
+        if (!esCodigoPosValido(terminalKey)) {
             MarcacionResponseDTO respuestaRechazada = MarcacionResponseDTO.builder()
                     .exito(false)
-                    .mensaje("Marcación denegada: Este equipo no tiene una llave de Punto de Venta autorizado.")
+                    .mensaje("Marcación denegada: Este equipo no está autorizado. Actívalo con el código del Punto de Venta.")
                     .build();
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(respuestaRechazada);
         }
 
-        // 3. Procesar la marcación si la IP es válida
         MarcacionResponseDTO response = asistenciaService.procesarMarcacion(request);
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Valida si una IP cliente está autorizada, soportando IPs fijas, comodín '*' y resolución de DNS dinámico (DuckDNS).
-     */
-    private boolean esIpAutorizada(String ipCliente) {
-        if (ipsAutorizadas == null || ipsAutorizadas.isEmpty()) {
-            return true;
-        }
-        if (ipsAutorizadas.contains("*") || ipsAutorizadas.contains(ipCliente)) {
-            return true;
-        }
-        for (String entry : ipsAutorizadas) {
-            String trimmed = entry != null ? entry.trim() : "";
-            if (trimmed.isEmpty()) continue;
-            if (trimmed.equalsIgnoreCase(ipCliente)) {
-                return true;
-            }
-            // Si la entrada es un hostname/dominio dinámico (ej: salgueros-punto1.duckdns.org)
-            if (trimmed.contains(".") && !trimmed.matches("^[0-9.]+$")) {
-                try {
-                    InetAddress[] resolvedAddrs = InetAddress.getAllByName(trimmed);
-                    for (InetAddress addr : resolvedAddrs) {
-                        if (addr.getHostAddress().equalsIgnoreCase(ipCliente)) {
-                            return true;
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // Si el DNS no resuelve en este momento, continuar evaluando siguientes entradas
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Extrae la IP real del cliente mitigando falsificación (spoofing) de X-Forwarded-For:
-     * prioriza cabeceras inyectadas por CDN/proxy confiable y toma el último salto agregado por el balanceador.
-     */
-    private String obtenerIpCliente(HttpServletRequest request) {
-        String cfIp = request.getHeader("CF-Connecting-IP");
-        if (cfIp != null && !cfIp.isBlank() && !"unknown".equalsIgnoreCase(cfIp)) {
-            return cfIp.trim();
-        }
-        String trueClientIp = request.getHeader("True-Client-IP");
-        if (trueClientIp != null && !trueClientIp.isBlank() && !"unknown".equalsIgnoreCase(trueClientIp)) {
-            return trueClientIp.trim();
-        }
-        String xff = request.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank() && !"unknown".equalsIgnoreCase(xff)) {
-            String[] parts = xff.split(",");
-            for (int i = parts.length - 1; i >= 0; i--) {
-                String candidate = parts[i].trim();
-                if (!candidate.isEmpty() && !"unknown".equalsIgnoreCase(candidate)) {
-                    return candidate;
-                }
-            }
-        }
-        return request.getRemoteAddr();
-    }
-
-        @PostMapping("/contingencia/aplicar")
+    @PostMapping("/contingencia/aplicar")
     public ResponseEntity<?> aplicarContingencia(@RequestBody com.salgueros.asistencia.dto.ContingenciaRequestDTO request) {
         try {
             Map<String, Object> resp = asistenciaService.aplicarContingencia(request);
