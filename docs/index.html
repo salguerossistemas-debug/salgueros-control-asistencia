@@ -2497,13 +2497,20 @@
 
         const cargarEmpleados = async () => {
           try {
-            const resp = await fetch(`${apiBaseUrl}/api/asistencia/empleados`);
+            const resp = await fetch(`${apiBaseUrl}/api/asistencia/empleados`, {
+              headers: {
+                'X-Admin-PIN': adminSessionPin.value || '',
+                'X-Terminal-Key': localStorage.getItem('salgueros_terminal_key') || ''
+              }
+            });
             if (resp.ok) {
               listaEmpleados.value = await resp.json();
               if (listaEmpleados.value.length > 0 && !cedulaEnrolar.value) {
                 const empPreferido = listaEmpleados.value.find(e => e.cedula === '1000802586') || listaEmpleados.value[0];
                 cedulaEnrolar.value = empPreferido.cedula;
               }
+              backendOnline.value = true;
+            } else if (resp.status === 401 || resp.status === 403) {
               backendOnline.value = true;
             }
           } catch (e) {
@@ -3261,7 +3268,12 @@
 
           cargandoMatriz.value = true;
           try {
-            const resp = await fetch(`${apiBaseUrl}/api/asistencia/programacion/listar?inicio=${fechaInicio}&fin=${fechaFin}`);
+            const resp = await fetch(`${apiBaseUrl}/api/asistencia/programacion/listar?inicio=${fechaInicio}&fin=${fechaFin}`, {
+              headers: {
+                'X-Admin-PIN': adminSessionPin.value || '',
+                'X-Terminal-Key': localStorage.getItem('salgueros_terminal_key') || ''
+              }
+            });
             if (resp.ok) {
               const turnos = await resp.json();
               turnosListados.value = turnos;

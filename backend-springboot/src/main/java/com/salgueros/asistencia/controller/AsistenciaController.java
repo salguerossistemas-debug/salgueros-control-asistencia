@@ -47,7 +47,17 @@ public class AsistenciaController {
     }
 
     @GetMapping("/empleados")
-    public ResponseEntity<List<Empleado>> listarEmpleados() {
+    public ResponseEntity<?> listarEmpleados(
+            @RequestHeader(value = "X-Admin-PIN", required = false) String pinHeader,
+            @RequestHeader(value = "X-Terminal-Key", required = false) String terminalKey) {
+        if (!esCodigoPosValido(terminalKey)) {
+            try {
+                asistenciaService.validarPinAdmin(pinHeader);
+            } catch (SecurityException e) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("exito", false, "mensaje", e.getMessage()));
+            }
+        }
         return ResponseEntity.ok(asistenciaService.listarEmpleadosActivos());
     }
 
@@ -136,9 +146,19 @@ public class AsistenciaController {
 
     
     @GetMapping("/programacion/listar")
-    public ResponseEntity<List<Map<String, Object>>> listarProgramacion(
+    public ResponseEntity<?> listarProgramacion(
+            @RequestHeader(value = "X-Admin-PIN", required = false) String pinHeader,
+            @RequestHeader(value = "X-Terminal-Key", required = false) String terminalKey,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
+        if (!esCodigoPosValido(terminalKey)) {
+            try {
+                asistenciaService.validarPinAdmin(pinHeader);
+            } catch (SecurityException e) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("exito", false, "mensaje", e.getMessage()));
+            }
+        }
         return ResponseEntity.ok(asistenciaService.listarProgramacionRango(inicio, fin));
     }
 
