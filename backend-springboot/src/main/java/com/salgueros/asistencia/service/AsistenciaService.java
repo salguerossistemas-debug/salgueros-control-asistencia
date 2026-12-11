@@ -39,6 +39,8 @@ public class AsistenciaService {
     private final RegistroAsistenciaRepository registroRepository;
     private final ObjectMapper objectMapper;
 
+    private volatile List<VectorCacheEntry> cacheVectoresActivos = null;
+
     @Value("${salgueros.pin.contingencia:2586}")
     private  String pinContingenciaMaestro;
 
@@ -164,6 +166,7 @@ public class AsistenciaService {
         List<VectorFacial> vectores = vectorRepository.findByEmpleado(emp);
         if (vectores != null && !vectores.isEmpty()) {
             vectorRepository.deleteAll(vectores);
+            invalidarCacheVectores();
         }
 
         // 2. Si no tiene turnos ni registros de asistencia, eliminarlo por completo de la BD
@@ -619,6 +622,7 @@ public class AsistenciaService {
             }
 
             vectorRepository.save(vectorFacial);
+            invalidarCacheVectores();
 
             return Map.of(
                     "exito", true,
@@ -921,24 +925,55 @@ public class AsistenciaService {
                 .build();
     }
 
+    private void invalidarCacheVectores() {
+        this.cacheVectoresActivos = null;
+    }
+
+    private List<VectorCacheEntry> obtenerVectoresActivosCacheados() {
+        List<VectorCacheEntry> local = this.cacheVectoresActivos;
+        if (local != null) {
+            return local;
+        }
+        synchronized (this) {
+            if (this.cacheVectoresActivos == null) {
+                List<VectorFacial> activos = vectorRepository.findAllActiveEmbeddings();
+                List<VectorCacheEntry> parsed = new java.util.ArrayList<>(activos.size());
+                for (VectorFacial vf : activos) {
+                    try {
+                        List<Double> base = objectMapper.readValue(vf.getVectorEmbedding(), new TypeReference<List<Double>>() {});
+                        parsed.add(new VectorCacheEntry(vf.getEmpleado(), base));
+                    } catch (Exception e) {
+                        log.error("Error al deserializar vector id {}: {}", vf.getIdVector(), e.getMessage());
+                    }
+                }
+                this.cacheVectoresActivos = parsed;
+            }
+            return this.cacheVectoresActivos;
+        }
+    }
+
     private MatchBiometrico buscarMejorCoincidencia(List<Double> vectorTarget) {
-        List<VectorFacial> activos = vectorRepository.findAllActiveEmbeddings();
+        List<VectorCacheEntry> activos = obtenerVectoresActivosCacheados();
         MatchBiometrico mejor = null;
         double menorDistancia = Double.MAX_VALUE;
 
-        for (VectorFacial vf : activos) {
-            try {
-                List<Double> base = objectMapper.readValue(vf.getVectorEmbedding(), new TypeReference<List<Double>>() {});
-                double dist = calcularDistanciaEuclidiana(vectorTarget, base);
-                if (dist < menorDistancia) {
-                    menorDistancia = dist;
-                    mejor = new MatchBiometrico(vf.getEmpleado(), dist);
-                }
-            } catch (Exception e) {
-                log.error("Error al deserializar vector id {}: {}", vf.getIdVector(), e.getMessage());
+        for (VectorCacheEntry entry : activos) {
+            double dist = calcularDistanciaEuclidiana(vectorTarget, entry.vector);
+            if (dist < menorDistancia) {
+                menorDistancia = dist;
+                mejor = new MatchBiometrico(entry.empleado, dist);
             }
         }
         return mejor;
+    }
+
+    private static class VectorCacheEntry {
+        final Empleado empleado;
+        final List<Double> vector;
+        VectorCacheEntry(Empleado empleado, List<Double> vector) {
+            this.empleado = empleado;
+            this.vector = vector;
+        }
     }
 
     /**
