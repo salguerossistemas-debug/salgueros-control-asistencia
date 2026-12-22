@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -4794,10 +4794,34 @@
 
             modelosCargados.value = true;
             estadoModelos.value = 'Modelos Listos';
+            if (modoActivo.value === 'marcar' && !camaraActiva.value) {
+              iniciarCamara();
+            }
           } catch (err) {
             estadoModelos.value = 'Error al cargar';
           }
         });
+
+        const TIEMPO_INACTIVIDAD_CAMARA_MS = 2 * 60 * 1000;
+        let inactividadCamaraTimer = null;
+
+        const limpiarInactividadCamara = () => {
+          if (inactividadCamaraTimer) {
+            clearTimeout(inactividadCamaraTimer);
+            inactividadCamaraTimer = null;
+          }
+        };
+
+        const reiniciarInactividadCamara = () => {
+          limpiarInactividadCamara();
+          if (camaraActiva.value) {
+            inactividadCamaraTimer = setTimeout(() => {
+              if (camaraActiva.value) {
+                detenerCamara();
+              }
+            }, TIEMPO_INACTIVIDAD_CAMARA_MS);
+          }
+        };
 
         const iniciarCamara = async () => {
           errorCamara.value = null;
@@ -4824,6 +4848,7 @@
             videoEl.value.srcObject = stream;
             camaraActiva.value = true;
             errorCamara.value = null;
+            reiniciarInactividadCamara();
 
             videoEl.value.onloadedmetadata = () => {
               videoEl.value.play().catch(() => {});
@@ -4844,6 +4869,7 @@
         };
 
         const detenerCamara = () => {
+          limpiarInactividadCamara();
           pausarBucleDeteccion();
           procesandoFrame = false;
           if (streamActual) {
@@ -5122,6 +5148,7 @@
             resultadoMarcacion.value = data;
 
             if (data.exito) {
+              reiniciarInactividadCamara();
               if (data.estadoLlegada === 'RETARDO') {
                 reproducirSonido('alerta');
               } else {
