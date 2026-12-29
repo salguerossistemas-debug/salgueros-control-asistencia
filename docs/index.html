@@ -915,92 +915,6 @@
                   🔄 Refrescar
                 </button>
               </div>
-
-              <!-- Modal de Confirmación: Finalizar y Descargar Horario Semanal -->
-              <div v-if="mostrarModalFinalizarSemana" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-xl bg-emerald-950 border border-emerald-600 flex items-center justify-center text-2xl">
-                      🗓️
-                    </div>
-                    <div>
-                      <h3 class="text-base font-black text-white">Confirmación de Horarios</h3>
-                      <p class="text-xs text-slate-400">Semana: {{ etiquetaRangoSemana }}</p>
-                    </div>
-                  </div>
-
-                  <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
-                    <p class="font-black text-amber-300 text-sm">
-                      ¿Ya completaste la asignación de horarios para toda la semana?
-                    </p>
-                    <p class="text-slate-400">
-                      Al confirmar esta acción:
-                    </p>
-                    <ul class="list-disc list-inside space-y-1 text-slate-300 text-[11px]">
-                      <li>Se guardará la programación de todos los empleados en el servidor.</li>
-                      <li>La semana quedará <strong class="text-white">bloqueada en Modo Lectura</strong> (protegida contra cambios accidentales).</li>
-                      <li>Se descargará automáticamente el archivo oficial <strong class="text-emerald-400 font-mono">malla-horarios-semana-[fecha].xlsx</strong>.</li>
-                    </ul>
-                  </div>
-
-                  <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-                    <button type="button" @click="mostrarModalFinalizarSemana = false"
-                            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition">
-                      Seguir editando
-                    </button>
-                    <button type="button" @click="confirmarFinalizarYDescargar" :disabled="guardandoMatriz"
-                            class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/50 border border-emerald-400 disabled:opacity-50 active:scale-95">
-                      <span>{{ guardandoMatriz ? 'Guardando y Descargando...' : '✅ Sí, finalizar y descargar' }}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Modal de Desbloqueo Extraordinario con Clave Admin -->
-              <div v-if="mostrarModalDesbloquearPin" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                <div class="bg-slate-900 border-2 border-[#BB2528] rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-xl bg-[#BB2528]/20 border border-[#BB2528] flex items-center justify-center text-2xl text-[#BB2528]">
-                      🔐
-                    </div>
-                    <div>
-                      <h3 class="text-base font-black text-white">Desbloqueo de Horarios</h3>
-                      <p class="text-xs text-slate-400">Autorización de Administrador</p>
-                    </div>
-                  </div>
-
-                  <p class="text-xs text-slate-300">
-                    Esta semana ya fue confirmada. Para habilitar cambios extraordinarios y proteger la nómina, ingresa el <strong>PIN del Administrador</strong>:
-                  </p>
-
-                  <div>
-                    <div class="relative">
-                      <input v-model="pinDesbloqueoInput" :type="verClaveDesbloqueo ? 'text' : 'password'" maxlength="40" placeholder="Ingresa PIN o Clave Admin"
-                             @keyup.enter="confirmarDesbloqueoConPin"
-                             class="w-full bg-slate-950 border border-slate-700 focus:border-[#BB2528] rounded-xl px-4 py-2.5 text-center text-sm font-mono text-white tracking-widest outline-none pr-10">
-                      <button type="button" @click="verClaveDesbloqueo = !verClaveDesbloqueo"
-                              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-sm select-none"
-                              title="Mostrar / Ocultar clave">
-                        {{ verClaveDesbloqueo ? '👁️' : '🙈' }}
-                      </button>
-                    </div>
-                    <div v-if="errorPinDesbloqueo" class="text-[11px] text-rose-400 mt-1.5 font-semibold text-center">
-                      {{ errorPinDesbloqueo }}
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-                    <button type="button" @click="cerrarModalDesbloquearPin"
-                            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition">
-                      Cancelar
-                    </button>
-                    <button type="button" @click="confirmarDesbloqueoConPin" :disabled="procesandoDesbloqueoPin"
-                            class="px-4 py-2 bg-[#BB2528] hover:bg-[#9b1d20] text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg border border-[#BB2528] disabled:opacity-50">
-                      <span>{{ procesandoDesbloqueoPin ? 'Verificando...' : '🔓 Desbloquear' }}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <!-- Barra de Navegación de Semanas + Filtro de Área -->
@@ -1422,6 +1336,92 @@
 
       </div>
 
+    </div>
+
+    <!-- Modal de Confirmación: Finalizar y Descargar Horario Semanal -->
+    <div v-cloak v-if="mostrarModalFinalizarSemana" style="z-index: 9999;" class="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+      <div style="max-height: 90vh; overflow-y: auto;" class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-emerald-950 border border-emerald-600 flex items-center justify-center text-2xl">
+            🗓️
+          </div>
+          <div>
+            <h3 class="text-base font-black text-white">Confirmación de Horarios</h3>
+            <p class="text-xs text-slate-400">Semana: {{ etiquetaRangoSemana }}</p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
+          <p class="font-black text-amber-300 text-sm">
+            ¿Ya completaste la asignación de horarios para toda la semana?
+          </p>
+          <p class="text-slate-400">
+            Al confirmar esta acción:
+          </p>
+          <ul class="list-disc list-inside space-y-1 text-slate-300 text-[11px]">
+            <li>Se guardará la programación de todos los empleados en el servidor.</li>
+            <li>La semana quedará <strong class="text-white">bloqueada en Modo Lectura</strong> (protegida contra cambios accidentales).</li>
+            <li>Se descargará automáticamente el archivo oficial <strong class="text-emerald-400 font-mono">malla-horarios-semana-[fecha].xlsx</strong>.</li>
+          </ul>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" @click="mostrarModalFinalizarSemana = false"
+                  class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition">
+            Seguir editando
+          </button>
+          <button type="button" @click="confirmarFinalizarYDescargar" :disabled="guardandoMatriz"
+                  class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/50 border border-emerald-400 disabled:opacity-50 active:scale-95">
+            <span>{{ guardandoMatriz ? 'Guardando y Descargando...' : '✅ Sí, finalizar y descargar' }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Desbloqueo Extraordinario con Clave Admin -->
+    <div v-cloak v-if="mostrarModalDesbloquearPin" style="z-index: 9999;" class="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+      <div style="max-height: 90vh; overflow-y: auto;" class="bg-slate-900 border-2 border-[#BB2528] rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-[#BB2528]/20 border border-[#BB2528] flex items-center justify-center text-2xl text-[#BB2528]">
+            🔐
+          </div>
+          <div>
+            <h3 class="text-base font-black text-white">Desbloqueo de Horarios</h3>
+            <p class="text-xs text-slate-400">Autorización de Administrador</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-300">
+          Esta semana ya fue confirmada. Para habilitar cambios extraordinarios y proteger la nómina, ingresa el <strong>PIN del Administrador</strong>:
+        </p>
+
+        <div>
+          <div class="relative">
+            <input v-model="pinDesbloqueoInput" :type="verClaveDesbloqueo ? 'text' : 'password'" maxlength="40" placeholder="Ingresa PIN o Clave Admin"
+                   @keyup.enter="confirmarDesbloqueoConPin"
+                   class="w-full bg-slate-950 border border-slate-700 focus:border-[#BB2528] rounded-xl px-4 py-2.5 text-center text-sm font-mono text-white tracking-widest outline-none pr-10">
+            <button type="button" @click="verClaveDesbloqueo = !verClaveDesbloqueo"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-sm select-none"
+                    title="Mostrar / Ocultar clave">
+              {{ verClaveDesbloqueo ? '👁️' : '🙈' }}
+            </button>
+          </div>
+          <div v-if="errorPinDesbloqueo" class="text-[11px] text-rose-400 mt-1.5 font-semibold text-center">
+            {{ errorPinDesbloqueo }}
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" @click="cerrarModalDesbloquearPin"
+                  class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition">
+            Cancelar
+          </button>
+          <button type="button" @click="confirmarDesbloqueoConPin" :disabled="procesandoDesbloqueoPin"
+                  class="px-4 py-2 bg-[#BB2528] hover:bg-[#9b1d20] text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg border border-[#BB2528] disabled:opacity-50">
+            <span>{{ procesandoDesbloqueoPin ? 'Verificando...' : '🔓 Desbloquear' }}</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Modal Rápido de Eliminación / Retiro de Personal -->
